@@ -288,6 +288,25 @@ TEST_F(AuthServiceTest, PasswordChangeRevokesOtherSessionsOnly) {
     EXPECT_TRUE(auth.signin("siva", "a brand new pass", "").has_value());
 }
 
+TEST_F(AuthServiceTest, PasswordResetSignsOutEverySession) {
+    AuthService auth = make_service();
+    ASSERT_TRUE(signup(auth, "siva", "correct horse battery").has_value());
+    const auto laptop = auth.signin("siva", "correct horse battery", "laptop").value();
+    const auto phone = auth.signin("siva", "correct horse battery", "phone").value();
+
+    EXPECT_EQ(auth.reset_password("nobody", "a brand new pass").error().code, Code::Input);
+    EXPECT_EQ(auth.reset_password("siva", "short").error().code, Code::Input);
+    EXPECT_TRUE(auth.authenticate(laptop.token).has_value());  // a refused reset changes nothing
+    const auto reset = auth.reset_password("SIVA", "a brand new pass");
+    ASSERT_TRUE(reset.has_value());
+    EXPECT_EQ(reset->username, "siva");
+
+    EXPECT_EQ(auth.authenticate(laptop.token).error().code, Code::Auth);
+    EXPECT_EQ(auth.authenticate(phone.token).error().code, Code::Auth);
+    EXPECT_EQ(auth.signin("siva", "correct horse battery", "").error().code, Code::Auth);
+    EXPECT_TRUE(auth.signin("siva", "a brand new pass", "").has_value());
+}
+
 TEST_F(AuthServiceTest, PurgeRemovesOnlyIdleSessions) {
     AuthService auth = make_service({.session_idle_timeout = 100s});
     ASSERT_TRUE(signup(auth, "siva", "correct horse battery").has_value());

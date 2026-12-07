@@ -88,6 +88,11 @@ public:
     [[nodiscard]] std::expected<User, AuthError> change_password(std::string_view token,
                                                                  std::string_view current,
                                                                  std::string_view next);
+    /// Sets a new password without the current one, for an owner who forgot it: run only
+    /// from mda-useradm on the machine itself, never over the API. Signs out every session
+    /// of the user. Returns the user whose password changed.
+    [[nodiscard]] std::expected<User, AuthError> reset_password(std::string_view username,
+                                                                std::string_view next);
     /// Verifies the password, then deletes the account with its sessions and watchlists.
     /// Queues an "account.deleted" notification. Returns who was deleted.
     [[nodiscard]] std::expected<User, AuthError> delete_account(std::string_view token,

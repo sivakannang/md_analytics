@@ -397,6 +397,55 @@ std::expected<User, AuthError> AuthService::change_password(std::string_view tok
     return user;
 }
 
+std::expected<User, AuthError> AuthService::reset_password(std::string_view username,
+                                                           std::string_view next) {
+    const auto record = store_->find_user_by_name(normalize_username(username));
+    if (!record) {
+        return std::unexpected(internal(record.error().message));
+    }
+    if (!*record) {
+        return std::unexpected(error(Code::Input, "no such user"));
+    }
+    if (!valid_password(next)) {
+        return std::unexpected(error(Code::Input, "password must be 8-128 characters"));
+    }
+    const auto hash = hash_password(next, options_.argon2);
+    if (!hash) {
+        return std::unexpected(internal(hash.error()));
+    }
+    const UserRecord& user = **record;
+
+    // Password change and revocation of every session succeed or fail together.
+    auto transaction = storage::Transaction::begin(store_->database());
+    if (!transaction) {
+        return std::unexpected(internal(transaction.error().message));
+    }
+    const std::int64_t now = clock_();
+    if (auto updated = store_->update_password(user.id, *hash, now); !updated) {
+        return std::unexpected(internal(updated.error().message));
+    }
+    if (auto queued = notify(user.id, "account.password_changed", user.email, user.username, now);
+        !queued) {
+        return std::unexpected(queued.error());
+    }
+    // No session hashes to all zeros, so "every other session" is every session.
+    if (auto revoked = store_->delete_other_sessions(user.id, TokenHash{}); !revoked) {
+        return std::unexpected(internal(revoked.error().message));
+    }
+    if (auto committed = transaction->commit(); !committed) {
+        return std::unexpected(internal(committed.error().message));
+    }
+    log_event(user.id, user.username, "password_reset");
+    return User{.id = user.id,
+                .username = user.username,
+                .created_at = user.created_at,
+                .email = user.email,
+                .phone = user.phone,
+                .email_verified = user.email_verified_at != 0,
+                .phone_verified = user.phone_verified_at != 0,
+                .role = user.role};
+}
+
 int AuthService::purge_expired_sessions() {
     const std::int64_t now = clock_();
     const auto deleted =
