@@ -588,6 +588,14 @@ else gets `403` (`PermissionException`). Roles are set only from the command lin
 build/release/engine/apps/tools/mda-useradm grant-admin <username>
 ```
 
+A forgotten password is reset the same way, never over the API. The command asks for the new
+password twice without echoing it, signs out every session of that user, queues the
+`account.password_changed` notification and logs a `password_reset` auth event:
+
+```bash
+build/release/engine/apps/tools/mda-useradm set-password <username>
+```
+
 Contact details are masked (`si***@example.com`, `+91•••••43210`). Times are UTC ISO-8601.
 "Data" is what the gateway sent (WebSocket payloads + HTTP responses, without TLS/TCP
 overhead), counted per Indian trading day.

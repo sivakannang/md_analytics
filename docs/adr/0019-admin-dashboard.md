@@ -28,6 +28,9 @@ The rest does not:
 - Admins are made **only from the command line** (`mda-useradm grant-admin <username>`),
   run by whoever has access to the machine and the DB. There is no web route to change
   roles, so a stolen browser session cannot escalate itself.
+- A forgotten password is reset the same way (`mda-useradm set-password <username>`,
+  added 2026-12-01): typed unechoed at the terminal, and every session of the user is
+  signed out.
 - Every `/api/v1/admin/*` route checks the role **on the server** (403 otherwise). The UI
   hiding the page is a convenience, not the protection.
 

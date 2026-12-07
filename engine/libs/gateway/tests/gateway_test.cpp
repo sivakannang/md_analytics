@@ -1610,7 +1610,8 @@ TEST_F(GatewayTest, AutoRunsShowTheirMetricsAndDecisions) {
                   {.day = static_cast<std::int32_t>((now + 19'800'000) / 86'400'000), .entries = 1})
             .has_value());
 
-    const Reply reply = send(http::verb::get, "/api/v1/paper/auto?days=30", {}, session);
+    // The broker trades on its 2026-10-22 test clock, so look back as far as the API allows.
+    const Reply reply = send(http::verb::get, "/api/v1/paper/auto?days=365", {}, session);
     ASSERT_EQ(reply.status, 200u);
     const auto& run = data(reply).at("runs").as_array().at(0).as_object();
     EXPECT_EQ(run.at("id").as_string(), "test-run");
